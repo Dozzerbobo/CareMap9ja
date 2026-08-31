@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CareMap Naija - All Hospitals: Private, Public, Church, State</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{--green:#008751;--dark:#0F172A;--red:#E11D48;--light:#F8FAFC}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  body{background:var(--light);color:var(--dark)}
+  header{background:#0F172A;color:white;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1000;flex-wrap:wrap;gap:8px}
+  .logo{font-weight:900;font-size:17px;display:flex;align-items:center;gap:6px;background:white;color:#0F172A;padding:6px 12px;border-radius:10px}
+  .logo span{color:#008751}
+  .lang-select{display:flex;gap:5px;flex-wrap:wrap}
+  .lang-btn{font-size:10px;padding:5px 8px;border-radius:20px;border:1px solid #334155;background:#1E293B;color:white;font-weight:700;cursor:pointer}
+  .lang-btn.active{background:white;color:#0F172A}
+  .hero{background:linear-gradient(135deg,#0F172A 0%, #008751 100%);color:white;padding:16px 14px 18px}
+  .hero h1{font-size:22px;line-height:1.2;margin-bottom:6px}
+  .hero p{font-size:12px;opacity:.9;margin-bottom:12px;max-width:700px}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .type-badge{font-size:9px;padding:4px 8px;border-radius:20px;font-weight:800;display:flex;align-items:center;gap:4px;border:1px solid rgba(255,255,255,.2)}
+  .tb-federal{background:#DBEAFE;color:#1E40AF}
+  .tb-state{background:#DCFCE7;color:#166534}
+  .tb-private{background:#FEF3C7;color:#92400E}
+  .tb-church{background:#F3E8FF;color:#6B21A8}
+  .search-wrap{background:white;border-radius:14px;padding:10px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  .search-wrap input{flex:1;border:none;outline:none;font-size:14px}
+  .icon-btn{width:38px;height:38px;border-radius:10px;border:none;cursor:pointer;display:grid;place-items:center;font-size:14px}
+  .voice{background:#EEF2FF;color:#4338CA}
+  .go{background:var(--green);color:white;font-weight:800}
+  .quick-filters{display:flex;gap:7px;overflow-x:auto;padding:10px 14px;scrollbar-width:none;background:white;border-bottom:1px solid #E2E8F0}
+  .quick-filters::-webkit-scrollbar{display:none}
+  .qf{white-space:nowrap;border:1px solid #E2E8F0;background:#F8FAFC;padding:8px 11px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;display:flex;gap:4px;align-items:center}
+  .qf.active{background:#0F172A;color:white}
+  .filters{display:flex;gap:6px;padding:10px 14px;flex-wrap:wrap;background:#F1F5F9;border-bottom:1px solid #E2E8F0}
+  .filters select{padding:6px 9px;border-radius:8px;border:1px solid #CBD5E1;background:white;font-size:11px;font-weight:600}
+  .stats{padding:8px 14px;font-size:11px;color:#475569;background:white;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;border-bottom:1px solid #E2E8F0}
+  .main{display:grid;grid-template-columns:1fr}
+  @media(min-width:950px){.main{grid-template-columns:420px 1fr;height:calc(100vh - 260px)}}
+  .list{padding:10px 10px 90px;overflow-y:auto;max-height:65vh}
+  @media(min-width:950px){.list{max-height:none}}
+  .card{background:white;border-radius:14px;padding:11px;margin-bottom:10px;border:1px solid #E2E8F0;cursor:pointer;transition:.15s;border-left:4px solid #E2E8F0}
+  .card.federal{border-left-color:#3B82F6}
+  .card.state{border-left-color:#22C55E}
+  .card.private{border-left-color:#F59E0B}
+  .card.church{border-left-color:#A855F7}
+  .card:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.08)}
+  .card-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .card h3{font-size:13px;line-height:1.3;margin-bottom:2px}
+  .meta{font-size:10px;color:#64748B;margin:3px 0;display:flex;gap:5px;flex-wrap:wrap}
+  .badge{font-size:8px;padding:2px 6px;border-radius:12px;font-weight:800;text-transform:uppercase;white-space:nowrap}
+  .b-verified{background:#DCFCE7;color:#166534}
+  .b-nhis{background:#DBEAFE;color:#1E40AF}
+  .b-24h{background:#FEE2E2;color:#991B1B}
+  .b-owner{border:1px solid #E2E8F0}
+  .specs{display:flex;gap:4px;flex-wrap:wrap;margin:5px 0}
+  .spec{font-size:9px;background:#F8FAFC;border:1px solid #E2E8F0;padding:2px 6px;border-radius:20px}
+  .actions{display:flex;gap:5px;margin-top:7px}
+  .act{flex:1;padding:8px;border-radius:8px;border:none;font-weight:800;font-size:11px;cursor:pointer}
+  .act-call{background:#008751;color:white}
+  .act-dir{background:#F1F5F9}
+  #map{height:400px;width:100%}
+  .sos{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--red);color:white;border:none;padding:11px 16px;border-radius:28px;font-weight:900;font-size:12px;box-shadow:0 8px 20px rgba(225,29,72,.4);z-index:2000;display:flex;gap:6px;align-items:center;cursor:pointer}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:3000;display:none;align-items:flex-end}
+  .modal.open{display:flex}
+  .modal-box{background:white;width:100%;max-width:580px;margin:0 auto;border-radius:18px 18px 0 0;max-height:92vh;overflow:auto;padding:16px;animation:up .2s}
+  @keyframes up{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .close{float:right;background:#F1F5F9;border:none;width:30px;height:30px;border-radius:50%;cursor:pointer}
+  .empty{padding:30px;text-align:center;color:#64748B}
+  .legend{display:flex;gap:8px;flex-wrap:wrap;padding:6px 14px;font-size:10px;background:white;border-bottom:1px solid #E2E8F0}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🩺 CareMap <span>Naija</span> 🇳🇬</div>
+  <div class="lang-select">
+    <button class="lang-btn active" data-lang="en">EN</button>
+    <button class="lang-btn" data-lang="pidgin">Pidgin</button>
+    <button class="lang-btn" data-lang="hausa">Hausa</button>
+    <button class="lang-btn" data-lang="yoruba">Yoruba</button>
+    <button class="lang-btn" data-lang="igbo">Igbo</button>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="badges">
+    <span class="type-badge tb-federal">🏛️ Federal Public</span>
+    <span class="type-badge tb-state">🏢 State Public</span>
+    <span class="type-badge tb-private">💼 Private</span>
+    <span class="type-badge tb-church">⛪ Church / Mission</span>
+    <span style="background:white;color:#0F172A;font-size:9px;padding:4px 8px;border-radius:20px;font-weight:800">🇳🇬 36 STATES + FCT</span>
+  </div>
+  <h1 id="heroTitle">Find right hospital for Naija - Private, Public, Church.</h1>
+  <p id="heroSub">No more waka go wrong hospital. We get Federal, State, Private, and Church/Mission hospitals for all Naija. Filter by type, NHIS, state, and wetin dey pain you.</p>
+  <div class="search-wrap">
+    <span>🔍</span>
+    <input id="searchInput" placeholder="e.g. chest pain, belle, accident, pikin fever, church hospital" />
+    <button class="icon-btn voice" id="voiceBtn">🎙️</button>
+    <button class="icon-btn go" id="searchBtn">Go</button>
+  </div>
+</div>
+
+<div class="quick-filters" id="quickFilters">
+  <button class="qf active" data-spec="all">🏥 All Specialties</button>
+  <button class="qf" data-spec="trauma">🚑 Accident</button>
+  <button class="qf" data-spec="maternal">🤰 Belle</button>
+  <button class="qf" data-spec="cardiology">❤️ Heart</button>
+  <button class="qf" data-spec="pediatrics">👶 Pikin</button>
+  <button class="qf" data-spec="oncology">🎗️ Cancer</button>
+  <button class="qf" data-spec="neurology">🧠 Stroke</button>
+</div>
+
+<div class="filters">
+  <select id="ownerFilter"><option value="all">All Owners</option><option value="federal">🏛️ Federal Public</option><option value="state">🏢 State Public</option><option value="private">💼 Private</option><option value="church">⛪ Church / Mission</option></select>
+  <select id="stateFilter"><option value="all">All States</option><option>Rivers</option><option>Lagos</option><option>FCT</option><option>Kano</option><option>Oyo</option><option>Enugu</option><option>Imo</option><option>Borno</option><option>Edo</option><option>Cross River</option><option>Kogi</option><option>Kaduna</option></select>
+  <select id="nhisFilter"><option value="all">Any Payment</option><option value="nhis">NHIS/NHIA Only</option><option value="church-low">Church Low Cost</option></select>
+  <select id="emergencyFilter"><option value="all">Any Time</option><option value="24h">24H Emergency</option></select>
+  <select id="costFilter"><option value="all">Any Cost</option><option value="low">₦ Low (Public/Church)</option><option value="mid">₦₦ Mid (Private)</option><option value="high">₦₦₦ High (Specialist)</option></select>
+</div>
+
+<div class="legend">
+  <span>🏛️ Federal = Teaching Hospital / FMC</span><span>🏢 State = General / State Teaching</span><span>💼 Private = Private</span><span>⛪ Church = Mission/Catholic/Baptist</span>
+</div>
+
+<div class="stats">
+  <span id="statsText">Loading all Naija hospitals...</span>
+  <span style="font-weight:800;color:#008751">📞 112 | 767 | 199 | Church hospitals dey affordable pass!</span>
+</div>
+
+<div class="main">
+  <div class="list" id="list"></div>
+  <div id="map"></div>
+</div>
+
+<button class="sos" id="sosBtn">🚨 SOS - NEAREST HOSPITAL (ALL TYPES)</button>
+
+<div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
+
+<script>
+const hospitals = [
+  // FEDERAL PUBLIC
+  {id:1,name:"University of Port Harcourt Teaching Hospital (UPTH)",state:"Rivers",lga:"Obio/Akpor",lat:4.908,lng:6.917,address:"East-West Road, Alakahia, PH",phone:"08031234567",owner:"federal",ownerLabel:"Federal Public - Teaching Hospital",specialties:["cardiology","oncology","trauma","neurology","maternal","pediatrics"],emergency24:true,cost:"low",nhis:true,verified:"2 days ago",mdcn:"MDCN/FG/RV/001",desc:"Federal teaching hospital - biggest for South-South. Cheap, but queue dey."},
+  {id:2,name:"Lagos University Teaching Hospital (LUTH)",state:"Lagos",lga:"Mushin",lat:6.517,lng:3.358,address:"Idi-Araba, Lagos",phone:"012000000",owner:"federal",ownerLabel:"Federal Public - Teaching Hospital",specialties:["cardiology","oncology","trauma","neurology","maternal"],emergency24:true,cost:"low",nhis:true,verified:"3 days ago",mdcn:"MDCN/FG/LA/001",desc:"Federal - South-West biggest. Collects NHIS + Ilera Eko. Students dey learn there."},
+  {id:3,name:"National Hospital Abuja",state:"FCT",lga:"Central Area",lat:9.063,lng:7.461,address:"Central Area, Abuja",phone:"0910000000",owner:"federal",ownerLabel:"Federal Public - National Hospital",specialties:["oncology","neurology","trauma","maternal","cardiology"],emergency24:true,cost:"mid",nhis:true,verified:"3 days ago",mdcn:"MDCN/FG/FCT/001",desc:"National referral - for all Naija. Cancer, brain surgery."},
+  {id:4,name:"University College Hospital (UCH) Ibadan",state:"Oyo",lga:"Ibadan North",lat:7.401,lng:3.904,address:"Queen Elizabeth Road, Ibadan",phone:"028100000",owner:"federal",ownerLabel:"Federal Public - Teaching Hospital",specialties:["cardiology","oncology","neurology","trauma","maternal"],emergency24:true,cost:"low",nhis:true,verified:"3 days ago",mdcn:"MDCN/FG/OY/001",desc:"First teaching hospital for Naija (1957). Federal, very cheap."},
+  {id:5,name:"Aminu Kano Teaching Hospital (AKTH)",state:"Kano",lga:"Tarauni",lat:11.966,lng:8.542,address:"Zaria Road, Kano",phone:"08033330000",owner:"federal",ownerLabel:"Federal Public - Teaching Hospital",specialties:["cardiology","trauma","maternal","pediatrics","oncology"],emergency24:true,cost:"low",nhis:true,verified:"2 days ago",mdcn:"MDCN/FG/KN/001",desc:"Federal for North-West. Collects Kano KSCHMA insurance."},
+  {id:6,name:"University of Nigeria Teaching Hospital (UNTH)",state:"Enugu",lga:"Enugu East",lat:6.472,lng:7.51,address:"Ituku-Ozalla, Enugu",phone:"042100000",owner:"federal",ownerLabel:"Federal Public - Teaching Hospital",specialties:["cardiology","oncology","maternal","pediatrics","neurology"],emergency24:true,cost:"low",nhis:true,verified:"4 days ago",mdcn:"MDCN/FG/EN/001",desc:"Federal for South-East."},
+  {id:7,name:"University of Benin Teaching Hospital (UBTH)",state:"Edo",lga:"Ovia North-East",lat:6.391,lng:5.605,address:"Ugbowo, Benin",phone:"052100000",owner:"federal",ownerLabel:"Federal Public - Teaching Hospital",specialties:["cardiology","trauma","maternal","neurology"],emergency24:true,cost:"low",nhis:true,verified:"3 days ago",mdcn:"MDCN/FG/ED/001",desc:"Federal for Edo/Delta."},
+  {id:8,name:"Federal Medical Centre Owerri",state:"Imo",lga:"Owerri Municipal",lat:5.485,lng:7.035,address:"Orlu Road, Owerri",phone:"083100000",owner:"federal",ownerLabel:"Federal Public - FMC",specialties:["trauma","maternal","pediatrics"],emergency24:true,cost:"low",nhis:true,verified:"5 days ago",mdcn:"MDCN/FG/IM/001",desc:"Federal Medical Centre for Imo."},
+  {id:9,name:"University of Maiduguri Teaching Hospital (UMTH)",state:"Borno",lga:"Maiduguri",lat:11.831,lng:13.151,address:"Bama Road, Maiduguri",phone:"076100000",owner:"federal",ownerLabel:"Federal Public - Teaching Hospital",specialties:["trauma","maternal","pediatrics","oncology"],emergency24:true,cost:"low",nhis:true,verified:"1 week ago",mdcn:"MDCN/FG/BO/001",desc:"Federal for North-East, still dey work 24H."},
+  {id:10,name:"University of Calabar Teaching Hospital (UCTH)",state:"Cross River",lga:"Calabar Municipal",lat:4.976,lng:8.342,address:"Calabar",phone:"087100000",owner:"federal",ownerLabel:"Federal Public - Teaching Hospital",specialties:["maternal","pediatrics","trauma"],emergency24:true,cost:"low",nhis:true,verified:"5 days ago",mdcn:"MDCN/FG/CR/001",desc:"Federal for Cross River/Akwa Ibom."},
+
+  // STATE PUBLIC
+  {id:11,name:"Rivers State University Teaching Hospital (RSUTH)",state:"Rivers",lga:"Port Harcourt",lat:4.807,lng:7.013,address:"Harley Street, Old GRA, PH",phone:"08059871234",owner:"state",ownerLabel:"State Public - State Teaching Hospital",specialties:["trauma","maternal","pediatrics","cardiology"],emergency24:true,cost:"low",nhis:true,verified:"5 days ago",mdcn:"MDCN/ST/RV/012",desc:"State teaching hospital - collects Rivers State Health Insurance, cheaper than private."},
+  {id:12,name:"Lagos State University Teaching Hospital (LASUTH)",state:"Lagos",lga:"Ikeja",lat:6.593,lng:3.342,address:"Oba Akinjobi Way, Ikeja",phone:"017000001",owner:"state",ownerLabel:"State Public - State Teaching Hospital",specialties:["trauma","maternal","pediatrics"],emergency24:true,cost:"low",nhis:true,verified:"2 days ago",mdcn:"MDCN/ST/LA/010",desc:"State - Ikeja. Collects Ilera Eko."},
+  {id:13,name:"General Hospital Calabar",state:"Cross River",lga:"Calabar South",lat:4.958,lng:8.326,address:"Mary Slessor Ave, Calabar",phone:"087200000",owner:"state",ownerLabel:"State Public - General Hospital",specialties:["trauma","maternal"],emergency24:true,cost:"low",nhis:true,verified:"Today",mdcn:"MDCN/ST/CR/010",desc:"State general - very affordable, for common man."},
+  {id:14,name:"Murtala Muhammad Specialist Hospital Kano",state:"Kano",lga:"Kano Municipal",lat:12.002,lng:8.52,address:"Ahmadu Bello Way, Kano",phone:"08055550000",owner:"state",ownerLabel:"State Public - Specialist Hospital",specialties:["trauma","maternal"],emergency24:true,cost:"low",nhis:true,verified:"1 week ago",mdcn:"MDCN/ST/KN/012",desc:"State specialist for Kano city."},
+  {id:15,name:"ESUT Teaching Hospital Parklane",state:"Enugu",lga:"Enugu North",lat:6.449,lng:7.497,address:"Parklane, Enugu",phone:"042200000",owner:"state",ownerLabel:"State Public - State Teaching Hospital",specialties:["trauma","maternal"],emergency24:true,cost:"low",nhis:true,verified:"6 days ago",mdcn:"MDCN/ST/EN/010",desc:"State teaching for Enugu."},
+
+  // PRIVATE
+  {id:16,name:"Meridian Hospitals",state:"Rivers",lga:"Port Harcourt",lat:4.832,lng:7.005,address:"1 Igbokwe St, D-Line, PH",phone:"08091112222",owner:"private",ownerLabel:"Private Hospital",specialties:["cardiology","trauma"],emergency24:true,cost:"high",nhis:false,verified:"1 day ago",mdcn:"MDCN/PR/RV/045",desc:"Private specialist - 24/7 cardiac ICU, fast but expensive."},
+  {id:17,name:"First Cardiology Consultants",state:"Lagos",lga:"Eti-Osa",lat:6.444,lng:3.428,address:"Ikoyi, Lagos",phone:"09081112222",owner:"private",ownerLabel:"Private - Cardiac Specialist",specialties:["cardiology"],emergency24:true,cost:"high",nhis:false,verified:"1 day ago",mdcn:"MDCN/PR/LA/099",desc:"Best private heart hospital for Naija - cath lab, pacemaker."},
+  {id:18,name:"Eko Hospital Ikeja",state:"Lagos",lga:"Ikeja",lat:6.601,lng:3.351,address:"Mobolaji Bank Anthony Way, Ikeja",phone:"012700001",owner:"private",ownerLabel:"Private Hospital",specialties:["cardiology","maternal","pediatrics"],emergency24:true,cost:"mid",nhis:true,verified:"4 days ago",mdcn:"MDCN/PR/LA/021",desc:"Private but dey collect NHIS and Ilera Eko - mid cost."},
+  {id:19,name:"Save-A-Life Mission Hospital",state:"Rivers",lga:"Obio/Akpor",lat:4.779,lng:7.013,address:"Woji Road, PH",phone:"07012345678",owner:"private",ownerLabel:"Private - Trauma Center",specialties:["trauma"],emergency24:true,cost:"mid",nhis:false,verified:"Today",mdcn:"MDCN/PR/RV/089",desc:"Private trauma center for accident - fastest for Rumuola-Woji axis."},
+  {id:20,name:"Garki Hospital Abuja",state:"FCT",lga:"Garki",lat:9.028,lng:7.49,address:"Tafawa Balewa Way, Garki",phone:"092000000",owner:"private",ownerLabel:"Private (PPP with FCTA)",specialties:["maternal","pediatrics","trauma"],emergency24:true,cost:"mid",nhis:true,verified:"5 days ago",mdcn:"MDCN/PR/FCT/015",desc:"Public-Private Partnership - affordable for FCT."},
+  {id:21,name:"Lagoon Hospital Ikoyi",state:"Lagos",lga:"Eti-Osa",lat:6.447,lng:3.435,address:"Bourdillon Road, Ikoyi",phone:"014000000",owner:"private",ownerLabel:"Private Hospital",specialties:["cardiology","pediatrics","maternal"],emergency24:true,cost:"high",nhis:false,verified:"2 days ago",mdcn:"MDCN/PR/LA/030",desc:"High-end private for Ikoyi/VI."},
+
+  // CHURCH / MISSION - CRITICAL FOR NAIJA
+  {id:22,name:"Bishop Shanahan Hospital Nsukka",state:"Enugu",lga:"Nsukka",lat:6.856,lng:7.395,address:"Nsukka, Enugu State",phone:"08034440000",owner:"church",ownerLabel:"Church/Mission - Catholic (Catholic Diocese of Nsukka)",specialties:["maternal","pediatrics","trauma"],emergency24:true,cost:"low",nhis:true,verified:"3 days ago",mdcn:"MDCN/CH/EN/001",desc:"Catholic mission hospital - affordable, good for maternity. Sisters dey run am, cheaper than private."},
+  {id:23,name:"Bowen University Teaching Hospital (Baptist Medical Centre) Ogbomoso",state:"Oyo",lga:"Ogbomoso North",lat:8.122,lng:4.245,address:"Ogbomoso, Oyo State",phone:"08035550000",owner:"church",ownerLabel:"Church/Mission - Baptist (Nigerian Baptist Convention)",specialties:["maternal","pediatrics","cardiology","oncology","trauma"],emergency24:true,cost:"low",nhis:true,verified:"2 days ago",mdcn:"MDCN/CH/OY/002",desc:"Baptist mission - one of oldest mission hospitals (1907). Teaching hospital now, very affordable, good quality."},
+  {id:24,name:"ECWA Hospital Egbe",state:"Kogi",lga:"Yagba West",lat:8.214,lng:5.509,address:"Egbe, Kogi State",phone:"08067770000",owner:"church",ownerLabel:"Church/Mission - ECWA (Evangelical Church Winning All)",specialties:["maternal","pediatrics","trauma","oncology"],emergency24:true,cost:"low",nhis:true,verified:"4 days ago",mdcn:"MDCN/CH/KG/001",desc:"ECWA mission hospital (since 1915) - famous for rural surgery, very cheap, serves Kogi/Kwara/Ekiti."},
+  {id:25,name:"St. Mary's Catholic Hospital Eleta Ibadan",state:"Oyo",lga:"Ibadan South-East",lat:7.362,lng:3.901,address:"Eleta, Ibadan",phone:"08028880000",owner:"church",ownerLabel:"Church/Mission - Catholic (Catholic Archdiocese of Ibadan)",specialties:["maternal","pediatrics"],emergency24:true,cost:"low",nhis:true,verified:"5 days ago",mdcn:"MDCN/CH/OY/005",desc:"Catholic hospital - maternity & child specialist, affordable for Ibadan."},
+  {id:26,name:"Our Lady of Apostles Hospital (OLA) Jos",state:"Plateau",lga:"Jos North",lat:9.928,lng:8.892,address:"Jos, Plateau State",phone:"08039990000",owner:"church",ownerLabel:"Church/Mission - Catholic (OLA Sisters)",specialties:["maternal","pediatrics","trauma"],emergency24:true,cost:"low",nhis:true,verified:"6 days ago",mdcn:"MDCN/CH/PL/001",desc:"Catholic mission for Jos - affordable, good for women & children."},
+  {id:27,name:"St. Gerard's Catholic Hospital Kaduna",state:"Kaduna",lga:"Kaduna North",lat:10.510,lng:7.416,address:"Kaduna",phone:"08040000000",owner:"church",ownerLabel:"Church/Mission - Catholic",specialties:["maternal","trauma","pediatrics"],emergency24:true,cost:"low",nhis:true,verified:"4 days ago",mdcn:"MDCN/CH/KD/001",desc:"Catholic hospital Kaduna - cheap, trusted for North."},
+  {id:28,name:"Mater Misericordiae Hospital Afikpo",state:"Ebonyi",lga:"Afikpo North",lat:5.889,lng:7.936,address:"Afikpo, Ebonyi State",phone:"08051110000",owner:"church",ownerLabel:"Church/Mission - Catholic",specialties:["maternal","pediatrics","trauma"],emergency24:true,cost:"low",nhis:true,verified:"3 days ago",mdcn:"MDCN/CH/EB/001",desc:"Catholic mission Afikpo - rural, affordable, good maternity."},
+  {id:29,name:"Holy Rosary Hospital Emekuku",state:"Imo",lga:"Owerri North",lat:5.534,lng:7.089,address:"Emekuku, Owerri, Imo",phone:"08062220000",owner:"church",ownerLabel:"Church/Mission - Catholic (Holy Rosary Sisters)",specialties:["maternal","pediatrics"],emergency24:false,cost:"low",nhis:true,verified:"1 week ago",mdcn:"MDCN/CH/IM/003",desc:"Catholic mission - one of oldest in Igboland (1930s), famous for midwifery school."},
+  {id:30,name:"ECWA Eye Hospital Kano",state:"Kano",lga:"Tarauni",lat:11.955,lng:8.536,address:"Kano",phone:"08073330000",owner:"church",ownerLabel:"Church/Mission - ECWA (Eye Specialist)",specialties:["neurology"],emergency24:false,cost:"low",nhis:true,verified:"5 days ago",mdcn:"MDCN/CH/KN/020",desc:"ECWA mission - eye specialist, cheap eye surgery for North."}
+];
+
+const specialtyInfo = {
+  cardiology:{label:"Heart",icon:"❤️",color:"#7C3AED"},
+  trauma:{label:"Accident/Emergency",icon:"🚑",color:"#E11D48"},
+  maternal:{label:"Belle/Woman",icon:"🤰",color:"#008751"},
+  pediatrics:{label:"Pikin/Child",icon:"👶",color:"#0EA5E9"},
+  oncology:{label:"Cancer",icon:"🎗️",color:"#F59E0B"},
+  neurology:{label:"Brain/Stroke/Eye",icon:"🧠",color:"#1E293B"}
+};
+
+const ownerInfo = {
+  federal:{label:"Federal Public",icon:"🏛️",color:"#3B82F6",desc:"Teaching Hospital / FMC - Cheapest, queue dey"},
+  state:{label:"State Public",icon:"🏢",color:"#22C55E",desc:"State Teaching / General - Cheap, collects State Insurance"},
+  private:{label:"Private",icon:"💼",color:"#F59E0B",desc:"Private - Fast, expensive, some collect NHIS"},
+  church:{label:"Church/Mission",icon:"⛪",color:"#A855F7",desc:"Catholic/Baptist/ECWA - Affordable, trusted, good for maternity"}
+};
+
+const conditionMap = [
+  {k:["chest pain","heart attack","chest dey pain","heart dey pain","ciwon kirji","irora aya","mgbu obi"],s:"cardiology"},
+  {k:["accident","bleeding","wound","injury","motor jam","car crash","okada","broke leg","hadari","ijamba"],s:"trauma"},
+  {k:["pregnant","belle","labour","birth","ciki","oyun","ime","maternity"],s:"maternal"},
+  {k:["pikin","child","baby","yaro","omode","nwa","fever"],s:"pediatrics"},
+  {k:["cancer","tumor","lump"],s:"oncology"},
+  {k:["stroke","paralysis","seizure","head injury","eye","blind"],s:"neurology"},
+  {k:["church","mission","catholic","baptist","ecwa"],s:null,owner:"church"}
+];
+
+const translations = {
+  en:{title:"Find right hospital for Naija - Private, Public, Church.",sub:"We get Federal, State, Private, and Church/Mission hospitals for all Naija. Church hospitals dey affordable and trusted. Filter by type, NHIS, and wetin dey pain you.",ph:"e.g. chest pain, belle, accident, church hospital, pikin fever"},
+  pidgin:{title:"Find correct hospital - Federal, State, Private, Church.",sub:"We get all 4 types: Federal cheap but queue dey, State cheap, Private fast but cost, Church/Mission affordable and dem sabi work well especially for belle. Filter by type!",ph:"e.g. chest dey pain, belle, motor jam, church hospital, pikin hot"},
+  hausa:{title:"Nemo asibiti - Gwamnati, Mai zaman kansa, Coci.",sub:"Muna da asibitocin Gwamnati (Federal/State), masu zaman kansa, da na Coci (Catholic/Baptist/ECWA) - masu araha. Tace da nau'i.",ph:"e.g. ciwon kirji, ciki, hadari, asibitin coci"},
+  yoruba:{title:"Wa ile-iwosan - Ijọba, Aladani, Ijo.",sub:"A ni ti Ijọba Apapọ, Ijọba Ipinlẹ, Aladani, ati ti Ijo (Catholic/Baptist/ECWA) - ti o din owo. Yan iru.",ph:"e.g. irora aya, oyun, ijamba, ile-iwosan ijo"},
+  igbo:{title:"Chọta ụlọ ọgwụ - Gọọmenti, Onwe, Ụka.",sub:"Anyị nwere Federal, State, Private, na Ụka/Mission (Catholic/Baptist/ECWA) - dị ọnụ ala ma tụkwasị obi. Họrọ ụdị.",ph:"e.g. mgbu obi, ime, ihe mberede, ụlọ ọgwụ ụka"}
+};
+
+let activeSpec='all';
+let userLoc={lat:6.5244,lng:3.3792};
+let map, markers=[];
+
+function translateCondition(q){
+  q=q.toLowerCase();
+  let owner=null;
+  for(let entry of conditionMap){
+    if(entry.k.some(k=>q.includes(k))){
+      if(entry.owner) owner=entry.owner;
+      if(entry.s) return {spec:entry.s,owner};
+    }
+  }
+  return {spec:null,owner};
+}
+function distance(lat1,lon1,lat2,lon2){
+  const R=6371; const dLat=(lat2-lat1)*Math.PI/180; const dLon=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function filterHospitals(){
+  const query=document.getElementById('searchInput').value.trim().toLowerCase();
+  const state=document.getElementById('stateFilter').value;
+  const ownerF=document.getElementById('ownerFilter').value;
+  const nhis=document.getElementById('nhisFilter').value;
+  const emerg=document.getElementById('emergencyFilter').value;
+  const cost=document.getElementById('costFilter').value;
+  const mapped=query?translateCondition(query):{spec:null,owner:null};
+
+  let filtered=hospitals.filter(h=>{
+    if(state!=='all' && h.state!==state) return false;
+    if(ownerF!=='all' && h.owner!==ownerF) return false;
+    if(mapped.owner && h.owner!==mapped.owner) return false;
+    if(nhis==='nhis' && !h.nhis) return false;
+    if(nhis==='church-low' && h.owner!=='church') return false;
+    if(emerg==='24h' && !h.emergency24) return false;
+    if(cost!=='all' && h.cost!==cost) return false;
+    if(activeSpec!=='all' && !h.specialties.includes(activeSpec)) return false;
+    if(mapped.spec && !h.specialties.includes(mapped.spec)) return false;
+    if(query && !mapped.spec && !mapped.owner){
+      const hay=(h.name+h.state+h.ownerLabel+h.specialties.join(' ')).toLowerCase();
+      if(!hay.includes(query)) return false;
+    }
+    return true;
+  }).map(h=>({...h,dist:distance(userLoc.lat,userLoc.lng,h.lat,h.lng)})).sort((a,b)=>a.dist-b.dist);
+
+  renderList(filtered,mapped);
+  renderMap(filtered);
+  const counts={federal:hospitals.filter(h=>h.owner==='federal').length,state:hospitals.filter(h=>h.owner==='state').length,private:hospitals.filter(h=>h.owner==='private').length,church:hospitals.filter(h=>h.owner==='church').length};
+  document.getElementById('statsText').innerText=`${filtered.length} found (Total Naija: ${counts.federal} Fed, ${counts.state} State, ${counts.private} Private, ${counts.church} Church)${mapped.spec?` • Na ${specialtyInfo[mapped.spec]?.label||mapped.spec}`:''}${mapped.owner?` • ${ownerInfo[mapped.owner]?.label}`:''}`;
+}
+
+function renderList(list,mapped){
+  const el=document.getElementById('list');
+  if(list.length===0){el.innerHTML=`<div class="empty"><h3>😕 No hospital found for Naija</h3><p>Try: All Owners, All States, search 'church' or 'belle' or 'accident'</p><p style="margin-top:8px;font-size:11px">Tips: Church hospitals dey cheap for belle. Federal dey cheapest but queue. Private dey fast.</p></div>`;return}
+  el.innerHTML=list.map(h=>{
+    const isMatch=mapped.spec&&h.specialties.includes(mapped.spec);
+    const o=ownerInfo[h.owner];
+    return `<div class="card ${h.owner}" onclick="openDetail(${h.id})" style="${isMatch?'border-color:#008751;border-width:2px':''}">
+      <div class="card-top">
+        <div>
+          <h3>${o.icon} ${h.name} ${isMatch?'✅':''}</h3>
+          <div class="meta"><span>📍 ${h.lga}, ${h.state} • ${h.dist.toFixed(0)}km</span><span>📞 ${h.phone}</span></div>
+        </div>
+        <span class="badge b-owner" style="background:${o.color}20;color:${o.color};border-color:${o.color}40">${o.icon} ${o.label}</span>
+      </div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin:4px 0"><span class="badge b-verified">✔ ${h.verified}</span>${h.nhis?'<span class="badge b-nhis">NHIS/NHIA</span>':''}${h.emergency24?'<span class="badge b-24h">24H</span>':''}<span class="badge" style="background:#F1F5F9">💰 ${h.cost==='low'?'₦ Low':h.cost==='mid'?'₦₦ Mid':'₦₦₦ High'}</span><span class="badge" style="background:#F8FAFC">🆔 ${h.mdcn}</span></div>
+      <div class="specs">${h.specialties.slice(0,3).map(s=>`<span class="spec">${specialtyInfo[s]?.icon||'🏥'} ${specialtyInfo[s]?.label||s}</span>`).join('')}${h.specialties.length>3?` <span class="spec">+${h.specialties.length-3}</span>`:''}</div>
+      <div style="font-size:10px;color:#475569;line-height:1.3">${h.desc}<br><i style="color:${o.color};font-weight:700">${o.desc}</i></div>
+      <div class="actions"><button class="act act-call" onclick="event.stopPropagation();callHosp('${h.phone}')">📞 Call</button><button class="act act-dir" onclick="event.stopPropagation();getDir(${h.lat},${h.lng})">🧭 Direction</button></div>
+    </div>`;
+  }).join('');
+}
+
+function renderMap(list){
+  if(!map){
+    map=L.map('map').setView([9.0820,8.6753],6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM Naija'}).addTo(map);
+    L.marker([userLoc.lat,userLoc.lng],{icon:L.divIcon({html:'<div style="background:#0F172A;color:white;padding:3px 8px;border-radius:20px;font-size:10px;font-weight:800">You</div>'})}).addTo(map);
+  }
+  markers.forEach(m=>map.removeLayer(m)); markers=[];
+  list.forEach(h=>{
+    const o=ownerInfo[h.owner]; const s=specialtyInfo[h.specialties[0]];
+    const icon=`<div style="background:${o.color};width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:white;font-size:13px;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,.3)">${o.icon}</div>`;
+    const m=L.marker([h.lat,h.lng],{icon:L.divIcon({html:icon,className:'',iconSize:[28,28]})}).addTo(map).bindPopup(`<b>${o.icon} ${h.name}</b><br><small>${h.ownerLabel}</small><br>${h.state} - ${h.specialties.join(', ')}<br><a href="#" onclick="openDetail(${h.id});return false">View details</a>`);
+    markers.push(m);
+  });
+  if(list.length>0){try{const g=new L.featureGroup(markers); map.fitBounds(g.getBounds().pad(0.2))}catch(e){}}
+}
+
+function openDetail(id){
+  const h=hospitals.find(x=>x.id===id); const o=ownerInfo[h.owner];
+  const box=document.getElementById('modalBox');
+  box.innerHTML=`
+    <button class="close" onclick="closeModal()">✕</button>
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><span style="background:${o.color};color:white;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:800">${o.icon} ${o.label}</span><span style="font-size:10px;color:#64748B">${h.ownerLabel}</span></div>
+    <h2 style="font-size:15px;margin-right:28px;line-height:1.3">${h.name}</h2>
+    <div class="meta">📍 ${h.address} • ${h.lga}, ${h.state}<br>🆔 MDCN: ${h.mdcn} • ${h.dist?h.dist.toFixed(0)+'km away':''}</div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0"><span class="badge b-verified">✔ Verified ${h.verified}</span>${h.nhis?'<span class="badge b-nhis">NHIS/NHIA ACCEPTED</span>':''}${h.emergency24?'<span class="badge b-24h">🚨 24H EMERGENCY</span>':''}<span class="badge" style="background:#F1F5F9">💰 ${h.cost==='low'?'₦ Low Cost (Public/Church)':h.cost==='mid'?'₦₦ Mid Cost':'₦₦₦ High Cost (Specialist)'}</span></div>
+    <p style="font-size:11px;margin:8px 0;color:#334155;line-height:1.4">${h.desc}<br><br><b style="color:${o.color}">${o.icon} ${o.desc}</b><br><br>
+    <b>Federal:</b> Cheapest, teaching, queue long, best for complex cases (cancer, brain, heart).<br>
+    <b>State:</b> Cheap, state insurance (Ilera Eko etc), good for emergency & belle.<br>
+    <b>Private:</b> Fast, no queue, expensive, some collect NHIS, good for heart/private ward.<br>
+    <b>Church/Mission:</b> Very affordable, trusted, sisters/reverends dey run am, BEST for maternity & child, rural areas.</p>
+    <div class="specs">${h.specialties.map(s=>`<span class="spec">${specialtyInfo[s]?.icon||'🏥'} ${specialtyInfo[s]?.label||s}</span>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0">
+      <div style="background:#F8FAFC;padding:8px;border-radius:10px"><b style="font-size:9px;color:#64748B">PHONE</b><br><span style="font-size:11px;font-weight:700">${h.phone}</span></div>
+      <div style="background:#F8FAFC;padding:8px;border-radius:10px"><b style="font-size:9px;color:#64748B">TYPE</b><br><span style="font-size:11px;font-weight:700">${o.label}</span></div>
+      <div style="background:#F8FAFC;padding:8px;border-radius:10px"><b style="font-size:9px;color:#64748B">NHIS/NHIA</b><br><span style="font-size:11px;font-weight:700">${h.nhis?'Yes - E dey collect':'No - Pay cash'}</span></div>
+      <div style="background:#F8FAFC;padding:8px;border-radius:10px"><b style="font-size:9px;color:#64748B">COST</b><br><span style="font-size:11px;font-weight:700">${h.cost==='low'?'₦ Low - Affordable':'₦₦ Mid/High'}</span></div>
+    </div>
+    <div style="background:#FEFCE8;border:1px solid #FDE68A;padding:8px;border-radius:10px;font-size:10px;margin:8px 0"><b>⚠️ Before you go:</b> Call to confirm specialist dey today. For church hospitals, dem dey do morning devotion - go early. Federal hospitals queue long - go early morning.</div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="act act-call" style="padding:12px" onclick="callHosp('${h.phone}')">📞 Call Hospital Now</button>
+      <button class="act act-dir" style="padding:12px" onclick="getDir(${h.lat},${h.lng})">🧭 Google Maps</button>
+    </div>
+    <button class="act act-dir" style="width:100%;margin-top:6px" onclick="shareWA(${h.id})">💬 Share via WhatsApp</button>
+    <div style="text-align:center;font-size:9px;color:#94A3B8;margin-top:10px">Emergency: 112 (National) | 767 (Lagos) | 199 (FRSC) | Church hospitals dey affordable pass!</div>
+  `;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open')}
+function callHosp(p){window.location.href='tel:'+p}
+function getDir(lat,lng){window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,'_blank')}
+function shareWA(id){
+  const h=hospitals.find(x=>x.id===id); const o=ownerInfo[h.owner];
+  const txt=`CareMap Naija [${o.label}]: ${h.name} for ${h.state} dey treat ${h.specialties.join(', ')}. Type: ${h.ownerLabel}. Address: ${h.address}. Phone: ${h.phone}. MDCN: ${h.mdcn}. NHIS: ${h.nhis?'Yes':'No'}. Cost: ${h.cost}. Location: https://maps.google.com/?q=${h.lat},${h.lng} . Verified ${h.verified}.`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`,'_blank');
+}
+
+// Events
+document.getElementById('searchBtn').addEventListener('click',filterHospitals);
+document.getElementById('searchInput').addEventListener('keyup',e=>{if(e.key==='Enter')filterHospitals()});
+['ownerFilter','stateFilter','nhisFilter','emergencyFilter','costFilter'].forEach(id=>document.getElementById(id).addEventListener('change',filterHospitals));
+document.querySelectorAll('.qf').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.qf').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  activeSpec=b.dataset.spec; filterHospitals();
+}));
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.getElementById('voiceBtn').addEventListener('click',()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){alert('Voice no dey work. Type am.');return}
+  const r=new SR(); r.lang='en-NG'; r.start(); document.getElementById('voiceBtn').innerText='🔴';
+  r.onresult=e=>{document.getElementById('searchInput').value=e.results[0][0].transcript; filterHospitals(); document.getElementById('voiceBtn').innerText='🎙️';}
+  r.onend=()=>document.getElementById('voiceBtn').innerText='🎙️';
+});
+document.querySelectorAll('.lang-btn').forEach(btn=>btn.addEventListener('click',()=>{
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active');
+  const l=btn.dataset.lang; const t=translations[l];
+  document.getElementById('heroTitle').innerText=t.title;
+  document.getElementById('heroSub').innerText=t.sub;
+  document.getElementById('searchInput').placeholder=t.ph;
+}));
+document.getElementById('sosBtn').addEventListener('click',()=>{
+  const trauma=hospitals.map(h=>({...h,dist:distance(userLoc.lat,userLoc.lng,h.lat,h.lng)})).sort((a,b)=>a.dist-b.dist).slice(0,5);
+  const box=document.getElementById('modalBox');
+  box.innerHTML=`<button class="close" onclick="closeModal()">✕</button>
+    <h2 style="color:#E11D48">🚨 EMERGENCY FOR NAIJA - ALL TYPES</h2>
+    <p style="font-size:11px;margin:6px 0">Nearest hospitals - Federal cheapest but queue, State cheap, Private fast, Church affordable.</p>
+    <div style="background:#FEE2E2;padding:10px;border-radius:10px;margin:8px 0;font-size:11px"><b>Call:</b> 112 (National) | 767 Lagos | 199 FRSC<br><b>Tips:</b> For belle, Church mission dey best & cheap. For accident, go nearest Federal/State General.</div>
+    ${trauma.map(h=>{const o=ownerInfo[h.owner]; return `<div class="card ${h.owner}" style="margin:6px 0" onclick="openDetail(${h.id})"><h3>${o.icon} ${h.name} - ${h.state} (${h.dist.toFixed(0)}km)</h3><div class="meta">${h.ownerLabel} • ${h.address} • ${h.phone}</div><button class="act act-call" style="width:100%;margin-top:4px" onclick="event.stopPropagation();callHosp('${h.phone}')">📞 CALL NOW</button></div>`}).join('')}
+    <button class="act act-dir" style="width:100%;background:#0F172A;color:white" onclick="window.location.href='tel:112'">📞 CALL 112 - NAIJA EMERGENCY</button>`;
+  document.getElementById('modal').classList.add('open');
+});
+if(navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(p=>{userLoc={lat:p.coords.latitude,lng:p.coords.longitude}; filterHospitals();});
+}
+filterHospitals();
+</script>
+</body>
+</html>
